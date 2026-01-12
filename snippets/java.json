@@ -1,0 +1,121 @@
+{
+  "Spring Boot Application": {
+    "prefix": "sbapp",
+    "body": [
+      "@SpringBootApplication",
+      "public class ${1:Application} {",
+      "    public static void main(String[] args) {",
+      "        SpringApplication.run(${1:Application}.class, args);",
+      "    }",
+      "}"
+    ],
+    "description": "Spring Boot Application class"
+  },
+  "Spring Boot Controller": {
+    "prefix": "sbcontroller",
+    "body": [
+      "@RestController",
+      "@RequestMapping(\"${1:/api}\")",
+      "public class ${2:Controller} {",
+      "    ",
+      "    @GetMapping",
+      "    public ResponseEntity<${3:Object}> ${4:getAll}() {",
+      "        return ResponseEntity.ok(${5:null});",
+      "    }",
+      "    ",
+      "    @GetMapping(\"/{id}\")",
+      "    public ResponseEntity<${3:Object}> ${6:getById}(@PathVariable ${7:Long} id) {",
+      "        return ResponseEntity.ok(${5:null});",
+      "    }",
+      "    ",
+      "    @PostMapping",
+      "    public ResponseEntity<${3:Object}> ${8:create}(@RequestBody ${3:Object} ${9:entity}) {",
+      "        return ResponseEntity.status(HttpStatus.CREATED).body(${5:null});",
+      "    }",
+      "    ",
+      "    @PutMapping(\"/{id}\")",
+      "    public ResponseEntity<${3:Object}> ${10:update}(@PathVariable ${7:Long} id, @RequestBody ${3:Object} ${9:entity}) {",
+      "        return ResponseEntity.ok(${5:null});",
+      "    }",
+      "    ",
+      "    @DeleteMapping(\"/{id}\")",
+      "    public ResponseEntity<Void> ${11:delete}(@PathVariable ${7:Long} id) {",
+      "        return ResponseEntity.noContent().build();",
+      "    }",
+      "}"
+    ],
+    "description": "Spring Boot REST Controller"
+  },
+  "Spring Boot Service": {
+    "prefix": "sbservice",
+    "body": [
+      "@Service",
+      "public class ${1:Service} {",
+      "    ",
+      "    public ${2:Object} ${3:method}() {",
+      "        return ${4:null};",
+      "    }",
+      "}"
+    ],
+    "description": "Spring Boot Service"
+  },
+  "Spring Boot Repository": {
+    "prefix": "sbrepo",
+    "body": [
+      "@Repository",
+      "public interface ${1:Repository} extends JpaRepository<${2:Entity}, ${3:Long}> {",
+      "    ",
+      "}"
+    ],
+    "description": "Spring Boot Repository"
+  },
+  "Spring Boot Entity": {
+    "prefix": "sbentity",
+    "body": [
+      "@Entity",
+      "@Table(name = \"${1:table_name}\")",
+      "public class ${2:Entity} {",
+      "    ",
+      "    @Id",
+      "    @GeneratedValue(strategy = GenerationType.IDENTITY)",
+      "    private ${3:Long} id;",
+      "    ",
+      "    // Getters and Setters",
+      "}"
+    ],
+    "description": "Spring Boot Entity"
+  },
+  "Spring Boot Configuration": {
+    "prefix": "sbconfig",
+    "body": [
+      "@Configuration",
+      "public class ${1:Config} {",
+      "    ",
+      "    @Bean",
+      "    public ${2:Object} ${3:bean}() {",
+      "        return new ${2:Object}();",
+      "    }",
+      "}"
+    ],
+    "description": "Spring Boot Configuration"
+  },
+  "Spring Boot Test": {
+    "prefix": "sbtest",
+    "body": [
+      "@SpringBootTest",
+      "@AutoConfigureMockMvc",
+      "class ${1:Test} {",
+      "    ",
+      "    @Autowired",
+      "    private MockMvc mockMvc;",
+      "    ",
+      "    @Test",
+      "    void ${2:testMethod}() {",
+      "        // Test implementation",
+      "    }",
+      "}"
+    ],
+    "description": "Spring Boot Test"
+  }
+}
+

@@ -1,0 +1,382 @@
+local function get_jdtls_paths()
+  local jdtls_install = require('mason-registry').get_package('jdtls'):get_install_path()
+  local launcher = vim.split(vim.fn.glob(jdtls_install .. '/plugins/org.eclipse.equinox.launcher_*.jar'), '\n')[1]
+  local config = jdtls_install .. '/config_linux'
+  
+  return {
+    launcher = launcher,
+    config = config
+  }
+end
+
+return {
+  -- Configuración de Java con nvim-jdtls (mejorado para Spring Boot)
+  {
+    "mfussenegger/nvim-jdtls",
+    ft = { "java" },
+    dependencies = {
+      "mfussenegger/nvim-dap",
+      "mason-org/mason.nvim",
+    },
+    opts = function()
+      local home = vim.fn.expand("~")
+      local project_name = vim.fn.fnamemodify(vim.fn.getcwd(), ":p:h:t")
+      local workspace_dir = home .. "/.local/share/eclipse/" .. project_name
+      
+      -- Obtener rutas de jdtls
+      local paths = get_jdtls_paths()
+      
+      return {
+        -- Configuración del servidor JDTLS
+        cmd = {
+          "java",
+          "-Declipse.application=org.eclipse.jdt.ls.core.id1",
+          "-Dosgi.bundles.defaultStartLevel=4",
+          "-Declipse.product=org.eclipse.jdt.ls.core.product",
+          "-Dlog.protocol=true",
+          "-Dlog.level=ALL",
+          "-Xmx2g",
+          "--add-modules=ALL-SYSTEM",
+          "--add-opens",
+          "java.base/java.util=ALL-UNNAMED",
+          "--add-opens",
+          "java.base/java.lang=ALL-UNNAMED",
+          "-jar", paths.launcher,
+          "-configuration", paths.config,
+          "-data", workspace_dir,
+        },
+
+        root_dir = require("jdtls.setup").find_root({
+          ".git",
+          "mvnw",
+          "gradlew",
+          "pom.xml",
+          "build.gradle",
+          "build.gradle.kts",
+          ".mvn",
+        }),
+
+        settings = {
+          java = {
+            format = {
+              enabled = true,
+              settings = {
+                url = "https://github.com/google/styleguide/blob/gh-pages/eclipse-java-google-style.xml",
+                profile = "GoogleStyle",
+              },
+            },
+            eclipse = {
+              downloadSources = true,
+            },
+            configuration = {
+              updateBuildConfiguration = "interactive",
+              runtimes = {
+                {
+                  name = "JavaSE-17",
+                  path = "/usr/lib/jvm/java-17-openjdk-amd64",
+                  default = true,
+                },
+              },
+            },
+            configuration = {
+              updateBuildConfiguration = "interactive",
+              runtimes = {
+                {
+                  name = "JavaSE-25",
+                  path = vim.fn.expand("~/.sdkman/candidates/java/current"),
+                },
+              },
+            },
+            maven = {
+              downloadSources = true,
+            },
+            gradle = {
+              enabled = true,
+              wrapperEnabled = true,
+            },
+            implementationsCodeLens = {
+              enabled = true,
+            },
+            referencesCodeLens = {
+              enabled = true,
+            },
+            references = {
+              includeDecompiledSources = true,
+            },
+            format = {
+              enabled = true,
+              settings = {
+                url = vim.fn.stdpath("config") .. "/lang-servers/intellij-java-google-style.xml",
+                profile = "GoogleStyle",
+              },
+            },
+            -- Configuración específica para Spring Boot
+            spring = {
+              initializr = {
+                enabled = true,
+              },
+            },
+            -- Mejorar el autocompletado para Spring
+            completion = {
+              favoriteStaticMembers = {
+                "org.hamcrest.MatcherAssert.assertThat",
+                "org.hamcrest.Matchers.*",
+                "org.hamcrest.CoreMatchers.*",
+                "org.junit.jupiter.api.Assertions.*",
+                "java.util.Objects.requireNonNull",
+                "java.util.Objects.requireNonNullElse",
+                "org.mockito.Mockito.*",
+                -- Spring Boot
+                "org.springframework.boot.test.context.SpringBootTest",
+                "org.springframework.test.context.junit.jupiter.SpringJUnitConfig",
+                "org.springframework.beans.factory.annotation.Autowired",
+                "org.springframework.web.bind.annotation.*",
+                "org.springframework.stereotype.*",
+              },
+              importOrder = {
+                "java",
+                "javax",
+                "org.springframework",
+                "org.springframework.boot",
+                "com",
+                "org",
+              },
+              filteredTypes = {
+                "com.sun.*",
+                "io.micrometer.shaded.*",
+                "java.awt.*",
+                "jdk.*",
+                "sun.*",
+              },
+            },
+            -- Configuración para proyectos Spring Boot
+            projects = {
+              referencedLibraries = {
+                "**/target/classes",
+                "**/build/classes",
+              },
+            },
+          },
+          signatureHelp = { enabled = true },
+          extendedClientCapabilities = require("jdtls").extendedClientCapabilities,
+          sources = {
+            organizeImports = {
+              starThreshold = 9999,
+              staticStarThreshold = 9999,
+            },
+          },
+          codeGeneration = {
+            toString = {
+              template = "${object.className}{${member.name()}=${member.value}, ${otherMembers}}",
+            },
+            useBlocks = true,
+          },
+        },
+
+        init_options = {
+          bundles = {},
+        },
+      }
+    end,
+    config = function(_, opts)
+      -- Configurar cuando se abre un archivo Java
+      vim.api.nvim_create_autocmd("FileType", {
+        pattern = "java",
+        callback = function()
+          -- Configurar formateo automático al guardar
+          vim.api.nvim_create_autocmd("BufWritePre", {
+            pattern = "*.java",
+            callback = function()
+              vim.lsp.buf.format({ async = false })
+            end,
+          })
+          local jdtls = require("jdtls")
+
+          -- Keymaps específicos de Java
+          local function map(mode, lhs, rhs, desc)
+            vim.keymap.set(mode, lhs, rhs, { buffer = true, desc = desc })
+          end
+
+          -- Refactoring
+          map("n", "<leader>co", jdtls.organize_imports, "Organize Imports")
+          map("n", "<leader>cv", jdtls.extract_variable, "Extract Variable")
+          map("v", "<leader>cv", [[<ESC><CMD>lua require('jdtls').extract_variable(true)<CR>]], "Extract Variable")
+          map("n", "<leader>cc", jdtls.extract_constant, "Extract Constant")
+          map("v", "<leader>cc", [[<ESC><CMD>lua require('jdtls').extract_constant(true)<CR>]], "Extract Constant")
+          map("v", "<leader>cm", [[<ESC><CMD>lua require('jdtls').extract_method(true)<CR>]], "Extract Method")
+          
+          -- Testing
+          map("n", "<leader>ct", jdtls.test_class, "Test Class")
+          map("n", "<leader>tn", jdtls.test_nearest_method, "Test Nearest Method")
+          
+          -- Spring Boot específico
+          map("n", "<leader>cr", function()
+            jdtls.update_project_config()
+            vim.notify("Proyecto actualizado", vim.log.levels.INFO)
+          end, "Update Project Config")
+
+          -- Iniciar JDTLS
+          jdtls.start_or_attach(opts)
+        end,
+      })
+    end,
+  },
+
+  -- Soporte mejorado para archivos YAML y XML (Spring Boot)
+  {
+    "neovim/nvim-lspconfig",
+    opts = {
+      servers = {
+        yamlls = {
+          settings = {
+            yaml = {
+              schemas = {
+                ["https://json.schemastore.org/github-workflow.json"] = "/.github/workflows/*",
+                ["https://raw.githubusercontent.com/compose-spec/compose-spec/master/schema/compose-spec.json"] = "docker-compose*.yml",
+                -- Spring Boot application.yml schema
+                ["https://raw.githubusercontent.com/spring-projects/spring-boot/main/spring-boot-project/spring-boot/src/main/resources/org/springframework/boot/autoconfigure/spring-boot-autoconfigure.groovy"] = "application*.yml",
+                ["https://raw.githubusercontent.com/spring-projects/spring-boot/v3.0.0/spring-boot-project/spring-boot/src/main/resources/org/springframework/boot/autoconfigure/spring-boot-autoconfigure.groovy"] = "application*.yml",
+              },
+              format = {
+                enable = true,
+              },
+              validate = true,
+              completion = true,
+            },
+          },
+        },
+        lemminx = {
+          settings = {
+            xml = {
+              catalogs = {},
+              fileAssociations = {
+                {
+                  pattern = "**/pom.xml",
+                  systemId = "https://maven.apache.org/xsd/maven-4.0.0.xsd",
+                },
+                {
+                  pattern = "**/applicationContext.xml",
+                  systemId = "https://www.springframework.org/schema/beans/spring-beans.xsd",
+                },
+              },
+              validation = {
+                enabled = true,
+                schema = {
+                  enabled = true,
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  },
+
+  -- Snippets para Spring Boot
+  {
+    "L3MON4D3/LuaSnip",
+    dependencies = {
+      "rafamadriz/friendly-snippets",
+    },
+    config = function()
+      require("luasnip.loaders.from_vscode").lazy_load({
+        paths = { vim.fn.stdpath("config") .. "/snippets" },
+      })
+      -- Cargar snippets de friendly-snippets que incluyen Java
+      require("luasnip.loaders.from_vscode").lazy_load()
+    end,
+  },
+
+
+  -- Asegurar que Mason instale las herramientas necesarias
+  {
+    "mason-org/mason.nvim",
+    opts = function(_, opts)
+      opts.ensure_installed = opts.ensure_installed or {}
+      vim.list_extend(opts.ensure_installed, {
+        "jdtls",
+        "java-debug-adapter",
+        "java-test",
+        "lemminx", -- LSP para XML
+        "yaml-language-server", -- LSP para YAML
+      })
+    end,
+  },
+
+  -- Configuración de Treesitter para Java y archivos relacionados
+  {
+    "nvim-treesitter/nvim-treesitter",
+    opts = function(_, opts)
+      opts.ensure_installed = opts.ensure_installed or {}
+      vim.list_extend(opts.ensure_installed, {
+        "java",
+        "xml",
+        "yaml",
+        "properties",
+        "groovy", -- Para build.gradle
+      })
+    end,
+  },
+
+  -- Configuración de DAP para debugging Java y Spring Boot
+  {
+    "mfussenegger/nvim-dap",
+    optional = true,
+    dependencies = {
+      {
+        "mason-org/mason.nvim",
+        opts = function(_, opts)
+          opts.ensure_installed = opts.ensure_installed or {}
+          vim.list_extend(opts.ensure_installed, { "java-debug-adapter", "java-test" })
+        end,
+      },
+    },
+    config = function()
+      local dap = require("dap")
+      
+      -- Configuración de debugging para Spring Boot
+      dap.configurations.java = {
+        {
+          type = "java",
+          request = "launch",
+          name = "Spring Boot App",
+          mainClass = function()
+            -- Buscar la clase principal de Spring Boot
+            local main_class = vim.fn.input("Main class: ", "", "file")
+            return main_class
+          end,
+          projectName = function()
+            return vim.fn.fnamemodify(vim.fn.getcwd(), ":t")
+          end,
+          args = "",
+          vmArgs = "-Dspring.profiles.active=dev",
+        },
+        {
+          type = "java",
+          request = "attach",
+          name = "Attach to Spring Boot",
+          hostName = "localhost",
+          port = 5005,
+        },
+      }
+    end,
+  },
+
+  -- Plugin para trabajar con Maven y Gradle
+  {
+    "nvim-telescope/telescope.nvim",
+    optional = true,
+    keys = {
+      {
+        "<leader>fm",
+        function()
+          require("telescope.builtin").find_files({
+            prompt_title = "Maven/Gradle Files",
+            find_command = { "find", ".", "-name", "pom.xml", "-o", "-name", "build.gradle", "-o", "-name", "build.gradle.kts" },
+          })
+        end,
+        desc = "Find Maven/Gradle Files",
+      },
+    },
+  },
+}
